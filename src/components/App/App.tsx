@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import toast, { Toaster } from "react-hot-toast";
 import SearchBar from "../SearchBar/SearchBar";
 import MovieGrid from "../MovieGrid/MovieGrid";
@@ -7,11 +7,17 @@ import Loader from "../Loader/Loader";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import MovieModal from "../MovieModal/MovieModal";
 import { fetchMovies } from "../../services/movieService";
-import type { Movie, TMDBResponse } from "../../types/movie";
-
-import { useQuery } from "@tanstack/react-query";
+import type { Movie } from "../../types/movie";
+import type TMDBResponse from "../../services/movieService";
 import ReactPaginate from "react-paginate";
 import css from "./App.module.css";
+
+const emptyResponse: TMDBResponse = {
+  page: 1,
+  results: [],
+  total_pages: 0,
+  total_results: 0,
+};
 
 export default function App() {
   const [query, setQuery] = useState("");
@@ -19,14 +25,16 @@ export default function App() {
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
   const {
-    data = { page: 1, results: [], total_pages: 0, total_results: 0 },
+    data = emptyResponse,
     isLoading,
     isError,
+    isFetching,
   } = useQuery<TMDBResponse>({
     queryKey: ["movies", query, page],
     queryFn: () => fetchMovies({ query, page }),
-    enabled: !!query,
+    enabled: query.trim().length > 0,
     staleTime: 1000 * 60 * 5,
+    placeholderData: emptyResponse,
   });
 
   const handleSearch = (newQuery: string) => {
@@ -35,10 +43,17 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!isLoading && !isError && data?.results.length === 0 && query) {
+    if (
+      !isLoading &&
+      !isFetching &&
+      !isError &&
+      data.results.length === 0 &&
+      query
+    ) {
       toast("No movies found for your request.");
     }
-  }, [isLoading, isError, data, query]);
+  }, [isLoading, isFetching, isError, data, query]);
+
   return (
     <>
       <SearchBar onSubmit={handleSearch} />
@@ -47,7 +62,7 @@ export default function App() {
       {isLoading && <Loader />}
       {isError && <ErrorMessage />}
 
-      {!isLoading && !isError && data?.results.length > 0 && (
+      {!isLoading && !isError && data.results.length > 0 && (
         <>
           <MovieGrid movies={data.results} onSelect={setSelectedMovie} />
 
@@ -62,6 +77,7 @@ export default function App() {
               activeClassName={css.active}
               nextLabel="→"
               previousLabel="←"
+              disabledClassName={css.disabled}
             />
           )}
         </>
